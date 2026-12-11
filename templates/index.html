@@ -165,7 +165,7 @@
       .cols-remessa { grid-template-columns: 1.4fr 130px auto; }
       .cols-venda { grid-template-columns: 1.1fr 1.2fr 85px 120px 120px auto; }
       .cols-emergencia { grid-template-columns: 1fr 140px auto; }
-      .cols-config { grid-template-columns: 1.2fr 1.2fr auto; }
+      .cols-config { grid-template-columns: 1.2fr 1.2fr auto auto; }
     }
 
     input, select {
@@ -378,6 +378,7 @@
     }
 
     .status-ok { color: #86efac; font-size: 0.88rem; font-weight: 600; }
+    .status-err { color: #fca5a5; font-size: 0.88rem; font-weight: 600; }
 
     .linha-botoes {
       display: flex;
@@ -621,19 +622,24 @@
       </div>
     </section>
 
-    <!-- ABA 4: CONFIGURAÇÃO -->
+    <!-- ABA 4: CONFIGURAÇÃO E CONTA NA NUVEM -->
     <section class="panel" id="panel-config">
-      <h2>4. Configuração e Backup</h2>
+      <h2>4. Configuração, Conta e Backup</h2>
       <div class="status-ok" id="status-save">Carregando...</div>
 
-      <h3>Conta (E-mail e Senha)</h3>
-      <p class="sub">Perfil para vincular seus dados quando o backend for conectado.</p>
+      <h3>Conta na Nuvem (E-mail e Senha)</h3>
+      <p class="sub">Entre ou crie conta para salvar e puxar seus dados na nuvem.</p>
       <form id="form-conta-perfil" class="form-row cols-config">
         <input type="email" id="perfil-email" placeholder="seu@email.com" required />
-        <input type="password" id="perfil-senha" placeholder="Senha" required />
-        <button type="submit" class="btn btn-primary">Salvar Perfil</button>
+        <input type="password" id="perfil-senha" placeholder="Senha (mín. 6 caracteres)" required />
+        <button type="submit" class="btn btn-primary" id="btn-entrar-nuvem">Entrar</button>
+        <button type="button" class="btn btn-ok" id="btn-criar-nuvem">Criar Conta</button>
       </form>
-      <p class="sub" id="perfil-status" style="margin-top:8px;">Nenhum perfil vinculado ainda.</p>
+      <div class="linha-botoes">
+        <button type="button" class="btn btn-sm" id="btn-sync-nuvem">Sincronizar Agora</button>
+        <button type="button" class="btn btn-sm btn-danger" id="btn-sair-nuvem" style="display:none;">Sair da Conta</button>
+      </div>
+      <p class="sub" id="perfil-status" style="margin-top:8px;">Modo local ativo (sem conta conectada).</p>
 
       <h3>Backup dos Dados</h3>
       <p class="sub">Salve uma cópia em arquivo no aparelho ou recupere quando precisar.</p>
@@ -648,7 +654,20 @@
     </section>
   </div>
 
-  <script>
+  <script type="module">
+    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const SUPABASE_URL = "https://pbewkyokruxnjkqlmfai.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_xmbejQ4FOcEaa8_SMwvZPw_g4Kgwg2x";
+
+const temBackend =
+  Boolean(SUPABASE_URL) &&
+  Boolean(SUPABASE_ANON_KEY) &&
+  !SUPABASE_URL.includes("SEU-PROJETO") &&
+  !SUPABASE_ANON_KEY.includes("SUA-CHAVE");
+
+const supabase = temBackend ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
     const KEY = "meu_dinheiro_simples_v1";
     const META_EMERG = 350;
 
@@ -699,6 +718,35 @@
     }
 
     let dados = carregar();
+    let usuarioNuvem = null;
+    let timerSync = null;
+
+    function mostrarStatus(msg, erro = false) {
+      const el = document.getElementById("status-save");
+      el.className = erro ? "status-err" : "status-ok";
+      el.textContent = msg;
+    }
+
+    async function subirParaNuvem() {
+      if (!supabase || !usuarioNuvem) return;
+      const { error } = await supabase
+        .from("user_finance_states")
+        .upsert(
+          {
+            user_id: usuarioNuvem.id,
+            state: dados,
+            updated_at: new Date().toISOString()
+          },
+          { onConflict: "user_id" }
+        );
+
+      if (error) {
+        mostrarStatus(`Erro na nuvem: ${error.message}`, true);
+      } else {
+        const hora = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+        mostrarStatus(`Salvo no aparelho e na nuvem (${hora})`);
+      }
+    }
 
     function salvar(msg = "Salvo") {
       const texto = JSON.stringify(dados);
@@ -710,11 +758,134 @@
       try { window.name = KEY + ":" + texto; } catch (e) {}
 
       const hora = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-      document.getElementById("status-save").textContent =
-        ok && window.location.protocol !== "file:"
-          ? `${msg} no aparelho (${hora})`
-          : `${msg} (abra via http://127.0.0.1 para salvar sempre)`;
+      if (usuarioNuvem && supabase) {
+        mostrarStatus(`${msg} — enviando para a nuvem (${hora})...`);
+        clearTimeout(timerSync);
+        timerSync = setTimeout(subirParaNuvem, 250);
+      } else {
+        mostrarStatus(
+          ok && window.location.protocol !== "file:"
+            ? `${msg} no aparelho (${hora})`
+            : `${msg} (abra via http://127.0.0.1 para salvar sempre)`
+        );
+      }
     }
+
+    async function baixarDaNuvem() {
+      if (!supabase || !usuarioNuvem) return;
+      const { data, error } = await supabase
+        .from("user_finance_states")
+        .select("state")
+        .eq("user_id", usuarioNuvem.id)
+        .maybeSingle();
+
+      if (error) {
+        mostrarStatus(`Erro ao ler da nuvem: ${error.message}`, true);
+        return;
+      }
+
+      if (data && data.state) {
+        dados = { ...clonarPadrao(), ...data.state };
+      } else {
+        await subirParaNuvem();
+      }
+      renderTudo();
+      mostrarStatus(`Conectado como ${usuarioNuvem.email} — dados sincronizados`);
+    }
+
+    function atualizarTelaConta() {
+      const el = document.getElementById("perfil-status");
+      const btnSair = document.getElementById("btn-sair-nuvem");
+
+      if (!temBackend) {
+        el.textContent = "Cole sua URL e chave do Supabase no código para ligar a nuvem. Por enquanto funciona no aparelho + backup.";
+        btnSair.style.display = "none";
+        return;
+      }
+
+      if (usuarioNuvem) {
+        document.getElementById("perfil-email").value = usuarioNuvem.email;
+        el.textContent = `Conectado na nuvem: ${usuarioNuvem.email}`;
+        btnSair.style.display = "inline-block";
+      } else if (dados.perfil?.email) {
+        document.getElementById("perfil-email").value = dados.perfil.email;
+        el.textContent = `Último e-mail usado: ${dados.perfil.email} (clique em Entrar para conectar na nuvem).`;
+        btnSair.style.display = "none";
+      } else {
+        el.textContent = "Modo local ativo — crie ou entre com sua conta para salvar na nuvem.";
+        btnSair.style.display = "none";
+      }
+    }
+
+    if (supabase) {
+      supabase.auth.getSession().then(async ({ data }) => {
+        usuarioNuvem = data?.session?.user || null;
+        atualizarTelaConta();
+        if (usuarioNuvem) await baixarDaNuvem();
+      });
+
+      supabase.auth.onAuthStateChange(async (_event, session) => {
+        usuarioNuvem = session?.user || null;
+        atualizarTelaConta();
+        if (usuarioNuvem) await baixarDaNuvem();
+      });
+    } else {
+      atualizarTelaConta();
+    }
+
+    document.getElementById("form-conta-perfil").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("perfil-email").value.trim();
+      const password = document.getElementById("perfil-senha").value;
+      if (!email || !password) return;
+
+      dados.perfil = { email };
+      if (!supabase) {
+        document.getElementById("perfil-senha").value = "";
+        salvar("E-mail salvo");
+        atualizarTelaConta();
+        return alert("E-mail salvo no aparelho. Preencha a URL e a chave do Supabase para ligar a nuvem.");
+      }
+
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) return alert(`Não deu para entrar: ${error.message}`);
+      usuarioNuvem = data.user;
+      document.getElementById("perfil-senha").value = "";
+      atualizarTelaConta();
+      await baixarDaNuvem();
+    });
+
+    document.getElementById("btn-criar-nuvem").addEventListener("click", async () => {
+      const email = document.getElementById("perfil-email").value.trim();
+      const password = document.getElementById("perfil-senha").value;
+      if (!email || !password) return alert("Preencha e-mail e senha.");
+      if (!supabase) return alert("Preencha a URL e a chave do Supabase antes de criar conta.");
+
+      dados.perfil = { email };
+      const { data, error } = await supabase.auth.signUp({ email, password });
+      if (error) return alert(`Erro ao criar conta: ${error.message}`);
+      document.getElementById("perfil-senha").value = "";
+      if (data.session?.user) {
+        usuarioNuvem = data.session.user;
+        atualizarTelaConta();
+        await baixarDaNuvem();
+      } else {
+        alert("Conta criada! Se precisar confirmar o e-mail, olhe sua caixa de entrada e depois clique em Entrar.");
+      }
+    });
+
+    document.getElementById("btn-sync-nuvem").addEventListener("click", async () => {
+      if (!usuarioNuvem) return alert("Entre com seu e-mail e senha primeiro.");
+      await subirParaNuvem();
+    });
+
+    document.getElementById("btn-sair-nuvem").addEventListener("click", async () => {
+      if (!supabase) return;
+      await supabase.auth.signOut();
+      usuarioNuvem = null;
+      atualizarTelaConta();
+      mostrarStatus("Saiu da conta na nuvem");
+    });
 
     // Abas
     function abrirAba(nome, gravar = true) {
@@ -1409,28 +1580,6 @@
       renderEmergencia();
     });
 
-    // Configuração e Backup
-    function renderPerfil() {
-      const el = document.getElementById("perfil-status");
-      if (dados.perfil && dados.perfil.email) {
-        document.getElementById("perfil-email").value = dados.perfil.email;
-        el.textContent = `Perfil salvo: ${dados.perfil.email} (pronto para conectar ao backend).`;
-      } else {
-        el.textContent = "Nenhum perfil vinculado ainda.";
-      }
-    }
-
-    document.getElementById("form-conta-perfil").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const email = document.getElementById("perfil-email").value.trim();
-      const senha = document.getElementById("perfil-senha").value;
-      if (!email || !senha) return;
-      dados.perfil = { email };
-      document.getElementById("perfil-senha").value = "";
-      salvar("Perfil salvo");
-      renderPerfil();
-    });
-
     document.getElementById("btn-exportar").addEventListener("click", () => {
       const blob = new Blob([JSON.stringify(dados, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
@@ -1474,14 +1623,14 @@
       renderEntradas();
       renderGastos();
       renderEmergencia();
-      renderPerfil();
+      atualizarTelaConta();
       atualizarPreviaItem();
       atualizarPreviaEntrada();
       atualizarPreviaVenda();
     }
 
     renderTudo();
-    salvar("Pronto");
+    mostrarStatus("Pronto");
   </script>
 </body>
 </html>
