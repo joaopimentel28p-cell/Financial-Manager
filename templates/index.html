@@ -1,0 +1,1487 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meu Dinheiro — Fase 7 (Gestor de Gastos Conectado)</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --surface: #171a21;
+      --surface-2: #1f2430;
+      --border: #2c3342;
+      --text: #f3f5f8;
+      --muted: #9aa4b2;
+      --accent: #3b82f6;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 16px;
+      line-height: 1.45;
+    }
+
+    .app {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    /* Topo limpo com 2 números principais */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-bottom: 14px;
+    }
+
+    .topbar h1 { margin: 0; font-size: 1.3rem; }
+    .topbar p { margin: 4px 0 0; color: var(--muted); font-size: 0.92rem; }
+
+    .kpis {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .kpi {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 16px;
+      min-width: 175px;
+    }
+
+    .kpi span {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .kpi strong { font-size: 1.25rem; }
+    .kpi-contas strong { color: var(--warn); }
+    .kpi-gastar strong { color: var(--ok); }
+    .kpi-estouro strong { color: var(--err); }
+
+    /* Abas grandes e fáceis de tocar */
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    @media (min-width: 720px) {
+      .tabs { grid-template-columns: repeat(4, 1fr); }
+    }
+
+    .tab-btn {
+      appearance: none;
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      font-size: 0.98rem;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--surface-2);
+      color: var(--text);
+      border-color: var(--accent);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+
+    .panel {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 14px;
+    }
+
+    .panel.active { display: block; }
+    .panel h2 { margin: 0 0 6px; font-size: 1.18rem; }
+    .panel h3 { margin: 22px 0 8px; font-size: 1.04rem; }
+
+    .sub {
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin: 0 0 14px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    @media (min-width: 680px) {
+      .grid-3 { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    .box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .box small { display: block; color: var(--muted); font-size: 0.82rem; }
+    .box strong { display: block; font-size: 1.2rem; margin-top: 4px; }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    @media (min-width: 740px) {
+      .cols-conta { grid-template-columns: 110px 165px 1.4fr 140px auto; }
+      .cols-fonte { grid-template-columns: 1.4fr 1.2fr auto; }
+      .cols-entrada { grid-template-columns: 1.2fr 130px 130px 130px auto; }
+      .cols-gasto { grid-template-columns: 100px 1.4fr 145px 125px auto; }
+      .cols-item { grid-template-columns: 1.1fr 1.2fr 120px 120px auto; }
+      .cols-remessa { grid-template-columns: 1.4fr 130px auto; }
+      .cols-venda { grid-template-columns: 1.1fr 1.2fr 85px 120px 120px auto; }
+      .cols-emergencia { grid-template-columns: 1fr 140px auto; }
+      .cols-config { grid-template-columns: 1.2fr 1.2fr auto; }
+    }
+
+    input, select {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 11px 15px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+
+    .btn:hover { border-color: var(--accent); }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-ok { background: rgba(34, 197, 94, 0.16); border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
+    .btn-warn { background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.45); color: #fcd34d; }
+    .btn-danger { border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
+    .btn-sm { padding: 7px 11px; font-size: 0.84rem; }
+
+    .lista {
+      display: grid;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .linha-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .linha-topo {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .detalhes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 6px;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    .selo {
+      display: inline-block;
+      font-size: 0.78rem;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.16);
+      color: #93c5fd;
+    }
+
+    .selo-ok { background: rgba(34, 197, 94, 0.16); color: #86efac; }
+    .selo-warn { background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
+
+    .barra-fundo {
+      width: 100%;
+      height: 8px;
+      background: var(--bg);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+
+    .barra-cheia {
+      height: 100%;
+      background: var(--accent);
+      transition: width 0.2s ease;
+    }
+
+    .barra-cheia.pronto { background: var(--ok); }
+
+    .cats-resumo {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .cat-pill {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .cat-pill strong { color: var(--text); }
+
+    .fontes-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    @media (min-width: 640px) {
+      .fontes-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .fonte-card {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    .fonte-card.desligada { opacity: 0.55; }
+
+    .fonte-check {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .fonte-check input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .aviso-resumo {
+      background: rgba(59, 130, 246, 0.08);
+      border: 1px solid rgba(59, 130, 246, 0.28);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-top: 10px;
+      font-size: 0.9rem;
+      color: #dbeafe;
+    }
+
+    .vendas-chamada {
+      display: none;
+      margin-top: 14px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: rgba(245, 158, 11, 0.09);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .vendas-chamada.visivel { display: flex; }
+
+    .painel-vendas {
+      display: none;
+      margin-top: 14px;
+      padding: 16px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    .painel-vendas.aberto { display: block; }
+
+    .remessa-area {
+      display: none;
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+
+    .remessa-area.ativa { display: block; }
+
+    .check-linha {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      margin-top: 10px;
+      font-size: 0.92rem;
+    }
+
+    .check-linha input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+    }
+
+    .status-ok { color: #86efac; font-size: 0.88rem; font-weight: 600; }
+
+    .linha-botoes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div>
+        <h1>Meu Dinheiro</h1>
+        <p>Contas do mês, entradas e o que sobra para gastar</p>
+      </div>
+      <div class="kpis">
+        <div class="kpi kpi-contas">
+          <span>Ainda falta pras contas</span>
+          <strong id="topo-falta-contas">R$ 0,00</strong>
+        </div>
+        <div class="kpi kpi-gastar" id="topo-kpi-gastar">
+          <span>Pode gastar</span>
+          <strong id="topo-pode-gastar">R$ 0,00</strong>
+        </div>
+      </div>
+    </header>
+
+    <nav class="tabs" aria-label="Abas principais">
+      <button class="tab-btn active" data-tab="contas" type="button">1. Contas</button>
+      <button class="tab-btn" data-tab="renda" type="button">2. Dinheiro que Entra</button>
+      <button class="tab-btn" data-tab="gastos" type="button">3. Gastos e Reserva</button>
+      <button class="tab-btn" data-tab="config" type="button">4. Configuração</button>
+    </nav>
+
+    <!-- ABA 1: CONTAS -->
+    <section class="panel active" id="panel-contas">
+      <h2>1. Contas a Pagar</h2>
+      <p class="sub">Coloque aqui o que você tem a pagar e em qual dia. Quando entrar dinheiro, ele vai abatendo do total.</p>
+
+      <div class="grid-3">
+        <div class="box"><small>Total das contas</small><strong id="c-total">R$ 0,00</strong></div>
+        <div class="box"><small>Já separado pras contas</small><strong id="c-abatido">R$ 0,00</strong></div>
+        <div class="box"><small>Falta pagar</small><strong id="c-falta">R$ 0,00</strong></div>
+      </div>
+
+      <form id="form-conta" class="form-row cols-conta">
+        <select id="conta-dia" aria-label="Dia de pagamento" required>
+          <option value="">Dia</option>
+          <option value="5">Dia 05</option>
+          <option value="10">Dia 10</option>
+          <option value="15">Dia 15</option>
+          <option value="20">Dia 20</option>
+          <option value="25">Dia 25</option>
+          <option value="30" selected>Dia 30</option>
+        </select>
+        <select id="conta-tipo" aria-label="Tipo da conta" required>
+          <option value="">Tipo</option>
+          <option value="Conta a Pagar">Conta a Pagar</option>
+          <option value="Fatura / Dívida">Fatura / Dívida</option>
+          <option value="Conta Fixa">Conta Fixa</option>
+          <option value="Outros">Outros</option>
+        </select>
+        <input type="text" id="conta-nome" placeholder="Nome (ex.: Contas do mês, Luz)" required />
+        <input type="number" step="0.01" min="0.01" id="conta-valor" placeholder="Valor (R$)" required />
+        <button type="submit" class="btn btn-primary">Adicionar</button>
+      </form>
+
+      <div class="linha-topo" style="margin-top:14px;">
+        <span class="sub" style="margin:0;">Filtrar por tipo:</span>
+        <select id="filtro-conta-tipo" aria-label="Filtrar contas" style="max-width:210px;">
+          <option value="todas">Todas</option>
+          <option value="Conta a Pagar">Conta a Pagar</option>
+          <option value="Fatura / Dívida">Fatura / Dívida</option>
+          <option value="Conta Fixa">Conta Fixa</option>
+          <option value="Outros">Outros</option>
+        </select>
+      </div>
+
+      <div class="lista" id="lista-contas"></div>
+    </section>
+
+    <!-- ABA 2: DINHEIRO QUE ENTRA -->
+    <section class="panel" id="panel-renda">
+      <h2>2. Fontes e Dinheiro que Entra</h2>
+      <p class="sub">Escolha suas fontes (ex.: Salário, Extra, Vendas). Quando entrar dinheiro, diga quanto vai pras contas e pra emergência — o resto é pra gastar.</p>
+
+      <form id="form-fonte" class="form-row cols-fonte">
+        <input type="text" id="fonte-nome" placeholder="Nome da fonte (ex.: Salário, Vendas)" required />
+        <select id="fonte-tipo" aria-label="Tipo da fonte">
+          <option value="direta">Salário / Recebimento</option>
+          <option value="vendas">Vendas (com custo)</option>
+        </select>
+        <button type="submit" class="btn btn-primary">Salvar Fonte</button>
+      </form>
+
+      <div class="fontes-grid" id="lista-fontes"></div>
+
+      <!-- Só aparece quando há fonte de Vendas marcada -->
+      <div class="vendas-chamada" id="vendas-chamada">
+        <div>
+          <strong>Você tem fonte de Vendas ativa</strong>
+          <div class="sub" style="margin:2px 0 0;">Abra o painel de vendas para cadastrar itens, custo e remessas em dias.</div>
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-abrir-vendas">Abrir Vendas</button>
+      </div>
+
+      <!-- Painel de Vendas (reservado para revisão antes do backend) -->
+      <div class="painel-vendas" id="painel-vendas">
+        <div class="linha-topo">
+          <h3 style="margin:0;">Painel de Vendas</h3>
+          <button type="button" class="btn btn-sm" id="btn-fechar-vendas">Fechar</button>
+        </div>
+
+        <label class="check-linha">
+          <input type="checkbox" id="check-remessas" />
+          <span>Usar remessas (você escolhe quantos dias dura cada remessa)</span>
+        </label>
+
+        <div class="remessa-area" id="remessa-area">
+          <div class="linha-topo" style="margin-bottom:8px;">
+            <div><strong>Remessa atual:</strong> <span id="remessa-atual-texto">Nenhuma</span></div>
+            <select id="select-remessa" aria-label="Selecionar remessa" style="width:auto; min-width:190px;"></select>
+          </div>
+          <form id="form-remessa" class="form-row cols-remessa">
+            <input type="text" id="remessa-nome" placeholder="Nome (ex.: Remessa 1)" required />
+            <input type="number" min="1" step="1" id="remessa-dias" placeholder="Dias (ex.: 15)" required />
+            <button type="submit" class="btn btn-sm btn-primary">Criar</button>
+          </form>
+        </div>
+
+        <h3>Itens de Venda</h3>
+        <form id="form-item" class="form-row cols-item">
+          <select id="item-fonte" aria-label="Fonte de vendas" required></select>
+          <input type="text" id="item-nome" placeholder="Nome do item" required />
+          <input type="number" step="0.01" min="0.01" id="item-venda" placeholder="Venda (R$)" required />
+          <input type="number" step="0.01" min="0" id="item-custo" placeholder="Custo (R$)" required />
+          <button type="submit" class="btn btn-primary">Salvar Item</button>
+        </form>
+        <div class="aviso-resumo" id="previa-item">Informe venda e custo para ver o lucro por item.</div>
+
+        <div class="lista" id="lista-itens"></div>
+
+        <h3>Lançar Venda</h3>
+        <form id="form-venda" class="form-row cols-venda">
+          <select id="venda-fonte" aria-label="Fonte" required></select>
+          <select id="venda-item" aria-label="Item"></select>
+          <input type="number" step="1" min="1" id="venda-qtd" value="1" placeholder="Qtd" required />
+          <input type="number" step="0.01" min="0" id="venda-contas" placeholder="Contas (R$)" required />
+          <input type="number" step="0.01" min="0" id="venda-emerg" placeholder="Emerg. (350)" />
+          <button type="submit" class="btn btn-ok">Lançar</button>
+        </form>
+        <div class="aviso-resumo" id="previa-venda">Preencha os campos para ver quanto vai pras contas, emergência e gastar.</div>
+      </div>
+
+      <h3>Lançar Dinheiro que Entrou</h3>
+      <div class="grid-3">
+        <div class="box"><small>Abatido das contas</small><strong id="r-contas">R$ 0,00</strong></div>
+        <div class="box"><small>Na emergência (meta R$ 350)</small><strong id="r-emerg">R$ 0,00</strong></div>
+        <div class="box"><small>Separado pra gastar</small><strong id="r-gastar">R$ 0,00</strong></div>
+      </div>
+
+      <form id="form-entrada" class="form-row cols-entrada">
+        <select id="entrada-fonte" aria-label="Fonte do dinheiro" required></select>
+        <input type="number" step="0.01" min="0.01" id="entrada-valor" placeholder="Entrou (R$)" required />
+        <input type="number" step="0.01" min="0" id="entrada-contas" placeholder="Contas (R$)" required />
+        <input type="number" step="0.01" min="0" id="entrada-emerg" placeholder="Emerg. (350)" />
+        <button type="submit" class="btn btn-ok">Lançar</button>
+      </form>
+      <div class="aviso-resumo" id="previa-entrada">
+        Ex.: Entrou R$ 2.820 • R$ 2.000 pras contas • R$ 350 emergência • R$ 470 pra gastar.
+      </div>
+
+      <div class="lista" id="lista-entradas"></div>
+    </section>
+
+    <!-- ABA 3: GASTOS E RESERVA -->
+    <section class="panel" id="panel-gastos">
+      <h2>3. O Que Vai Gastar e Reserva de Emergência</h2>
+      <p class="sub">Tudo que você gasta aqui abate direto do saldo livre ("Ainda pode gastar") e mostra onde o dinheiro foi usado.</p>
+
+      <div class="grid-3">
+        <div class="box"><small>Separado pra gastar</small><strong id="g-inicial">R$ 0,00</strong></div>
+        <div class="box"><small>Já gasto</small><strong id="g-usado">R$ 0,00</strong></div>
+        <div class="box"><small>Ainda pode gastar</small><strong id="g-restante">R$ 0,00</strong></div>
+      </div>
+
+      <form id="form-gasto" class="form-row cols-gasto">
+        <select id="gasto-dia" aria-label="Dia do gasto" required>
+          <option value="">Dia</option>
+          <option value="5">Dia 05</option>
+          <option value="10">Dia 10</option>
+          <option value="15">Dia 15</option>
+          <option value="20">Dia 20</option>
+          <option value="25">Dia 25</option>
+          <option value="30">Dia 30</option>
+        </select>
+        <input type="text" id="gasto-desc" placeholder="No que gastou?" required />
+        <select id="gasto-cat" aria-label="Categoria">
+          <option value="Alimentação">Alimentação</option>
+          <option value="Transporte">Transporte</option>
+          <option value="Lazer">Lazer</option>
+          <option value="Compras">Compras</option>
+          <option value="Outros">Outros</option>
+        </select>
+        <input type="number" step="0.01" min="0.01" id="gasto-valor" placeholder="Valor (R$)" required />
+        <button type="submit" class="btn btn-primary">Registrar</button>
+      </form>
+
+      <div class="cats-resumo" id="resumo-categorias"></div>
+
+      <div class="linha-topo" style="margin-top:14px;">
+        <span class="sub" style="margin:0;">Filtrar gastos por categoria:</span>
+        <select id="filtro-gasto-cat" aria-label="Filtrar gastos por categoria" style="max-width:210px;">
+          <option value="todas">Todas</option>
+          <option value="Alimentação">Alimentação</option>
+          <option value="Transporte">Transporte</option>
+          <option value="Lazer">Lazer</option>
+          <option value="Compras">Compras</option>
+          <option value="Outros">Outros</option>
+        </select>
+      </div>
+
+      <div class="lista" id="lista-gastos"></div>
+
+      <h3>Caixinha de Emergência (Meta R$ 350,00)</h3>
+      <div class="linha-card">
+        <div class="linha-topo">
+          <div>
+            <strong>Guardado na emergência: <span id="em-saldo">R$ 0,00</span></strong>
+            <div class="detalhes"><span id="em-falta">Falta: R$ 350,00</span></div>
+          </div>
+          <span class="selo selo-ok" id="em-selo">Em formação</span>
+        </div>
+        <div class="barra-fundo"><div class="barra-cheia pronto" id="em-barra" style="width:0%"></div></div>
+        <form id="form-em-uso" class="form-row cols-emergencia">
+          <input type="text" id="em-motivo" placeholder="Motivo se precisar usar (opcional)" />
+          <input type="number" step="0.01" min="0.01" id="em-retirar" placeholder="Tirar (R$)" />
+          <button type="submit" class="btn btn-sm btn-warn">Tirar da Reserva</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ABA 4: CONFIGURAÇÃO -->
+    <section class="panel" id="panel-config">
+      <h2>4. Configuração e Backup</h2>
+      <div class="status-ok" id="status-save">Carregando...</div>
+
+      <h3>Conta (E-mail e Senha)</h3>
+      <p class="sub">Perfil para vincular seus dados quando o backend for conectado.</p>
+      <form id="form-conta-perfil" class="form-row cols-config">
+        <input type="email" id="perfil-email" placeholder="seu@email.com" required />
+        <input type="password" id="perfil-senha" placeholder="Senha" required />
+        <button type="submit" class="btn btn-primary">Salvar Perfil</button>
+      </form>
+      <p class="sub" id="perfil-status" style="margin-top:8px;">Nenhum perfil vinculado ainda.</p>
+
+      <h3>Backup dos Dados</h3>
+      <p class="sub">Salve uma cópia em arquivo no aparelho ou recupere quando precisar.</p>
+      <div class="linha-botoes">
+        <button class="btn btn-sm" id="btn-exportar" type="button">Baixar Backup</button>
+        <label class="btn btn-sm" style="margin:0;">
+          Restaurar Backup
+          <input type="file" id="input-importar" accept=".json" hidden />
+        </label>
+        <button class="btn btn-sm btn-danger" id="btn-zerar" type="button">Apagar Tudo</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const KEY = "meu_dinheiro_simples_v1";
+    const META_EMERG = 350;
+
+    const padrao = {
+      aba: "contas",
+      perfil: null,
+      vendasAberta: false,
+      usarRemessas: false,
+      remessaId: null,
+      remessas: [],
+      fontes: [{ id: 1, nome: "Salário", tipo: "direta", ativa: true }],
+      contas: [],
+      itens: [],
+      entradas: [],
+      emergencia: 0,
+      gastos: []
+    };
+
+    function clonarPadrao() {
+      return JSON.parse(JSON.stringify(padrao));
+    }
+
+    function brl(v) {
+      return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    }
+
+    function lerSalvo() {
+      try {
+        const s = window.localStorage.getItem(KEY);
+        if (s) return s;
+      } catch (e) {}
+      try {
+        if (window.name && window.name.startsWith(KEY + ":")) {
+          return window.name.slice((KEY + ":").length);
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function carregar() {
+      const bruto = lerSalvo();
+      if (!bruto) return clonarPadrao();
+      try {
+        return { ...clonarPadrao(), ...JSON.parse(bruto) };
+      } catch (e) {
+        return clonarPadrao();
+      }
+    }
+
+    let dados = carregar();
+
+    function salvar(msg = "Salvo") {
+      const texto = JSON.stringify(dados);
+      let ok = false;
+      try {
+        window.localStorage.setItem(KEY, texto);
+        ok = window.localStorage.getItem(KEY) === texto;
+      } catch (e) {}
+      try { window.name = KEY + ":" + texto; } catch (e) {}
+
+      const hora = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      document.getElementById("status-save").textContent =
+        ok && window.location.protocol !== "file:"
+          ? `${msg} no aparelho (${hora})`
+          : `${msg} (abra via http://127.0.0.1 para salvar sempre)`;
+    }
+
+    // Abas
+    function abrirAba(nome, gravar = true) {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === nome));
+      document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === `panel-${nome}`));
+      dados.aba = nome;
+      if (gravar) salvar("Aba salva");
+    }
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => abrirAba(btn.dataset.tab, true));
+    });
+
+    // Abate automático no bolo total das contas
+    function abaterContas(valor) {
+      let sobra = Math.max(0, Number(valor || 0));
+      if (sobra <= 0 || dados.contas.length === 0) return 0;
+
+      const faltas = dados.contas.map((c) => Math.max(0, Number(c.valor || 0) - Number(c.abatido || 0)));
+      const faltaTotal = faltas.reduce((a, b) => a + b, 0);
+      if (faltaTotal <= 0) return 0;
+
+      const real = Math.min(sobra, faltaTotal);
+      if (real >= faltaTotal) {
+        dados.contas.forEach((c) => { c.abatido = Number(c.valor || 0); });
+        return real;
+      }
+
+      let alocado = 0;
+      dados.contas.forEach((c, i) => {
+        if (faltas[i] <= 0) return;
+        const parte = i === dados.contas.length - 1
+          ? Math.min(faltas[i], Math.max(0, real - alocado))
+          : Math.min(faltas[i], Number(((faltas[i] / faltaTotal) * real).toFixed(2)));
+        c.abatido = Number(c.abatido || 0) + parte;
+        alocado += parte;
+      });
+      return real;
+    }
+
+    function aplicarEmergencia(restante, informado) {
+      const atual = Math.max(0, Number(dados.emergencia || 0));
+      const espaco = Math.max(0, META_EMERG - atual);
+      const desejado = (informado === null || isNaN(informado)) ? espaco : Math.max(0, informado);
+      const reservado = Math.min(espaco, desejado, Math.max(0, restante));
+      const gastar = Math.max(0, restante - reservado);
+      dados.emergencia = atual + reservado;
+      return { reservado, gastar };
+    }
+
+    function atualizarTopoEGastos() {
+      const totalContas = dados.contas.reduce((a, c) => a + Number(c.valor || 0), 0);
+      const abatidoContas = dados.contas.reduce((a, c) => a + Number(c.abatido || 0), 0);
+      const faltaContas = Math.max(0, totalContas - abatidoContas);
+
+      const separadoGastar = dados.entradas.reduce((a, e) => a + Number(e.gastar || 0), 0);
+      const jaGasto = dados.gastos.reduce((a, g) => a + Number(g.valor || 0), 0);
+      const podeGastar = separadoGastar - jaGasto;
+
+      document.getElementById("topo-falta-contas").textContent = brl(faltaContas);
+      document.getElementById("topo-pode-gastar").textContent = brl(podeGastar);
+
+      const kpiGastar = document.getElementById("topo-kpi-gastar");
+      kpiGastar.className = podeGastar < 0 ? "kpi kpi-estouro" : "kpi kpi-gastar";
+
+      document.getElementById("g-inicial").textContent = brl(separadoGastar);
+      document.getElementById("g-usado").textContent = brl(jaGasto);
+      const gRestanteEl = document.getElementById("g-restante");
+      gRestanteEl.textContent = brl(podeGastar);
+      gRestanteEl.style.color = podeGastar < 0 ? "var(--err)" : "var(--ok)";
+    }
+
+    // Contas
+    function renderContas() {
+      const total = dados.contas.reduce((a, c) => a + Number(c.valor || 0), 0);
+      const abatido = dados.contas.reduce((a, c) => a + Number(c.abatido || 0), 0);
+      const falta = Math.max(0, total - abatido);
+
+      document.getElementById("c-total").textContent = brl(total);
+      document.getElementById("c-abatido").textContent = brl(abatido);
+      document.getElementById("c-falta").textContent = brl(falta);
+      atualizarTopoEGastos();
+
+      const filtro = document.getElementById("filtro-conta-tipo").value;
+      const lista = filtro === "todas" ? dados.contas : dados.contas.filter((c) => c.tipo === filtro);
+      const el = document.getElementById("lista-contas");
+      el.innerHTML = "";
+
+      if (lista.length === 0) {
+        el.innerHTML = `<div class="sub">Nenhuma conta cadastrada.</div>`;
+        return;
+      }
+
+      lista.forEach((c) => {
+        const faltaItem = Math.max(0, Number(c.valor || 0) - Number(c.abatido || 0));
+        const pct = c.valor > 0 ? Math.min(100, (Number(c.abatido || 0) / Number(c.valor)) * 100) : 0;
+        const ok = faltaItem === 0 && c.valor > 0;
+
+        const card = document.createElement("div");
+        card.className = "linha-card";
+        card.innerHTML = `
+          <div class="linha-topo">
+            <div>
+              <strong>${c.nome}</strong>
+              <div class="detalhes">
+                <span class="selo">${c.tipo}</span>
+                <span>Dia ${String(c.dia).padStart(2, "0")}</span>
+                <span>Valor: <strong>${brl(c.valor)}</strong></span>
+                <span>Falta: <strong>${brl(faltaItem)}</strong></span>
+                ${ok ? `<span class="selo selo-ok">Paga</span>` : `<span class="selo">${pct.toFixed(0)}%</span>`}
+              </div>
+            </div>
+            <button type="button" class="btn btn-sm btn-danger" data-del="${c.id}">Excluir</button>
+          </div>
+          <div class="barra-fundo"><div class="barra-cheia ${ok ? "pronto" : ""}" style="width:${pct}%"></div></div>
+        `;
+        card.querySelector("[data-del]").addEventListener("click", () => {
+          dados.contas = dados.contas.filter((x) => x.id !== c.id);
+          salvar("Conta removida");
+          renderContas();
+        });
+        el.appendChild(card);
+      });
+    }
+
+    document.getElementById("filtro-conta-tipo").addEventListener("change", renderContas);
+
+    document.getElementById("form-conta").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const dia = document.getElementById("conta-dia").value;
+      const tipo = document.getElementById("conta-tipo").value;
+      const nome = document.getElementById("conta-nome").value.trim();
+      const valor = parseFloat(document.getElementById("conta-valor").value);
+      if (!dia || !tipo || !nome || isNaN(valor) || valor <= 0) return;
+
+      dados.contas.push({ id: Date.now(), dia, tipo, nome, valor, abatido: 0 });
+      e.target.reset();
+      document.getElementById("conta-dia").value = "30";
+      salvar("Conta salva");
+      renderContas();
+    });
+
+    // Vendas & Remessas
+    function remessaAtiva() {
+      if (!dados.usarRemessas || dados.remessas.length === 0) return null;
+      return dados.remessas.find((r) => String(r.id) === String(dados.remessaId)) || dados.remessas[0];
+    }
+
+    function renderRemessas() {
+      const chk = document.getElementById("check-remessas");
+      const area = document.getElementById("remessa-area");
+      chk.checked = Boolean(dados.usarRemessas);
+      area.classList.toggle("ativa", Boolean(dados.usarRemessas));
+
+      const sel = document.getElementById("select-remessa");
+      const txt = document.getElementById("remessa-atual-texto");
+      sel.innerHTML = "";
+
+      if (dados.remessas.length === 0) {
+        sel.innerHTML = `<option value="">Sem remessas</option>`;
+        txt.textContent = "Defina o nome e quantos dias dura";
+        return;
+      }
+
+      const ativa = remessaAtiva();
+      dados.remessaId = ativa.id;
+      txt.textContent = `${ativa.nome} (${ativa.dias} dias)`;
+      dados.remessas.forEach((r) => {
+        const opt = document.createElement("option");
+        opt.value = String(r.id);
+        opt.textContent = `${r.nome} — ${r.dias} dias`;
+        opt.selected = String(r.id) === String(ativa.id);
+        sel.appendChild(opt);
+      });
+    }
+
+    document.getElementById("check-remessas").addEventListener("change", (e) => {
+      dados.usarRemessas = e.target.checked;
+      salvar("Remessas atualizadas");
+      renderRemessas();
+    });
+
+    document.getElementById("select-remessa").addEventListener("change", (e) => {
+      dados.remessaId = Number(e.target.value);
+      salvar("Remessa selecionada");
+      renderRemessas();
+    });
+
+    document.getElementById("form-remessa").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const nome = document.getElementById("remessa-nome").value.trim();
+      const dias = parseInt(document.getElementById("remessa-dias").value, 10);
+      if (!nome || isNaN(dias) || dias <= 0) return;
+      const nova = { id: Date.now(), nome, dias };
+      dados.remessas.push(nova);
+      dados.remessaId = nova.id;
+      dados.usarRemessas = true;
+      e.target.reset();
+      salvar("Remessa criada");
+      renderRemessas();
+    });
+
+    // Itens e Vendas
+    const itemVendaEl = document.getElementById("item-venda");
+    const itemCustoEl = document.getElementById("item-custo");
+
+    function atualizarPreviaItem() {
+      const v = parseFloat(itemVendaEl.value);
+      const c = parseFloat(itemCustoEl.value);
+      const el = document.getElementById("previa-item");
+      if (isNaN(v) || v <= 0 || isNaN(c) || c < 0) {
+        el.textContent = "Informe venda e custo para ver o lucro por item.";
+        return;
+      }
+      el.textContent = `Lucro por item: ${brl(v - c)} • Custo: ${brl(c)}`;
+    }
+
+    itemVendaEl.addEventListener("input", atualizarPreviaItem);
+    itemCustoEl.addEventListener("input", atualizarPreviaItem);
+
+    function renderItens() {
+      const el = document.getElementById("lista-itens");
+      el.innerHTML = "";
+      if (dados.itens.length === 0) {
+        el.innerHTML = `<div class="sub">Nenhum item cadastrado.</div>`;
+        return;
+      }
+      dados.itens.forEach((it) => {
+        const lucro = Number(it.venda || 0) - Number(it.custo || 0);
+        const card = document.createElement("div");
+        card.className = "linha-card";
+        card.innerHTML = `
+          <div class="linha-topo">
+            <div>
+              <strong>${it.nome}</strong>
+              <div class="detalhes">
+                <span>Venda: <strong>${brl(it.venda)}</strong></span>
+                <span>Custo: ${brl(it.custo)}</span>
+                <span class="selo selo-ok">Lucro: ${brl(lucro)}</span>
+              </div>
+            </div>
+            <button type="button" class="btn btn-sm btn-danger" data-del="${it.id}">Excluir</button>
+          </div>
+        `;
+        card.querySelector("[data-del]").addEventListener("click", () => {
+          dados.itens = dados.itens.filter((x) => x.id !== it.id);
+          salvar("Item removido");
+          renderItens();
+          sincronizarSelects();
+        });
+        el.appendChild(card);
+      });
+    }
+
+    document.getElementById("form-item").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const fonteId = document.getElementById("item-fonte").value;
+      const nome = document.getElementById("item-nome").value.trim();
+      const venda = parseFloat(itemVendaEl.value);
+      const custo = parseFloat(itemCustoEl.value);
+      if (!fonteId || !nome || isNaN(venda) || venda <= 0 || isNaN(custo) || custo < 0) return;
+
+      dados.itens.push({ id: Date.now(), fonteId, nome, venda, custo });
+      document.getElementById("item-nome").value = "";
+      itemVendaEl.value = "";
+      itemCustoEl.value = "";
+      atualizarPreviaItem();
+      salvar("Item salvo");
+      renderItens();
+      sincronizarSelects();
+    });
+
+    // Fontes e Entradas
+    function sincronizarSelects() {
+      const ativas = dados.fontes.filter((f) => f.ativa);
+      const temVenda = ativas.some((f) => f.tipo === "vendas");
+
+      const chamada = document.getElementById("vendas-chamada");
+      const painel = document.getElementById("painel-vendas");
+      const btnAbrir = document.getElementById("btn-abrir-vendas");
+
+      chamada.classList.toggle("visivel", temVenda);
+      if (!temVenda) {
+        painel.classList.remove("aberto");
+      } else {
+        painel.classList.toggle("aberto", Boolean(dados.vendasAberta));
+        btnAbrir.textContent = dados.vendasAberta ? "Esconder Vendas" : "Abrir Vendas";
+      }
+
+      const fontesVenda = dados.fontes.filter((f) => f.tipo === "vendas");
+      const selItemFonte = document.getElementById("item-fonte");
+      selItemFonte.innerHTML = "";
+      if (fontesVenda.length === 0) {
+        selItemFonte.innerHTML = `<option value="">Crie uma fonte de Vendas</option>`;
+        selItemFonte.disabled = true;
+      } else {
+        selItemFonte.disabled = false;
+        fontesVenda.forEach((f) => {
+          const opt = document.createElement("option");
+          opt.value = String(f.id);
+          opt.textContent = f.nome;
+          selItemFonte.appendChild(opt);
+        });
+      }
+
+      const vendasAtivas = ativas.filter((f) => f.tipo === "vendas");
+      const selVendaFonte = document.getElementById("venda-fonte");
+      selVendaFonte.innerHTML = "";
+      if (vendasAtivas.length === 0) {
+        selVendaFonte.innerHTML = `<option value="">Ative uma fonte de Vendas</option>`;
+        selVendaFonte.disabled = true;
+      } else {
+        selVendaFonte.disabled = false;
+        vendasAtivas.forEach((f) => {
+          const opt = document.createElement("option");
+          opt.value = String(f.id);
+          opt.textContent = f.nome;
+          selVendaFonte.appendChild(opt);
+        });
+      }
+
+      const selVendaItem = document.getElementById("venda-item");
+      selVendaItem.innerHTML = "";
+      if (dados.itens.length === 0) {
+        selVendaItem.innerHTML = `<option value="">Cadastre um item acima</option>`;
+        selVendaItem.disabled = true;
+      } else {
+        selVendaItem.disabled = false;
+        dados.itens.forEach((it) => {
+          const opt = document.createElement("option");
+          opt.value = String(it.id);
+          opt.textContent = `${it.nome} (${brl(it.venda)})`;
+          selVendaItem.appendChild(opt);
+        });
+      }
+
+      const diretasAtivas = ativas.filter((f) => f.tipo !== "vendas");
+      const selEntFonte = document.getElementById("entrada-fonte");
+      selEntFonte.innerHTML = "";
+      if (diretasAtivas.length === 0) {
+        selEntFonte.innerHTML = `<option value="">Nenhuma fonte ativa</option>`;
+        selEntFonte.disabled = true;
+      } else {
+        selEntFonte.disabled = false;
+        diretasAtivas.forEach((f) => {
+          const opt = document.createElement("option");
+          opt.value = String(f.id);
+          opt.textContent = f.nome;
+          selEntFonte.appendChild(opt);
+        });
+      }
+    }
+
+    document.getElementById("btn-abrir-vendas").addEventListener("click", () => {
+      dados.vendasAberta = !dados.vendasAberta;
+      salvar("Painel atualizado");
+      sincronizarSelects();
+    });
+
+    document.getElementById("btn-fechar-vendas").addEventListener("click", () => {
+      dados.vendasAberta = false;
+      salvar("Painel fechado");
+      sincronizarSelects();
+    });
+
+    function renderFontes() {
+      const el = document.getElementById("lista-fontes");
+      el.innerHTML = "";
+      dados.fontes.forEach((f) => {
+        const card = document.createElement("div");
+        card.className = `fonte-card ${f.ativa ? "" : "desligada"}`;
+        card.innerHTML = `
+          <label class="fonte-check">
+            <input type="checkbox" ${f.ativa ? "checked" : ""} />
+            <div>
+              <strong>${f.nome}</strong>
+              <div class="detalhes" style="margin-top:2px;">
+                <span class="selo ${f.tipo === "vendas" ? "selo-warn" : ""}">${f.tipo === "vendas" ? "Vendas" : "Salário / Recebimento"}</span>
+              </div>
+            </div>
+          </label>
+          <button type="button" class="btn btn-sm btn-danger" data-del="${f.id}">Excluir</button>
+        `;
+        card.querySelector("input").addEventListener("change", (e) => {
+          f.ativa = e.target.checked;
+          salvar("Fontes atualizadas");
+          renderFontes();
+        });
+        card.querySelector("[data-del]").addEventListener("click", () => {
+          dados.fontes = dados.fontes.filter((x) => x.id !== f.id);
+          salvar("Fonte removida");
+          renderFontes();
+        });
+        el.appendChild(card);
+      });
+      sincronizarSelects();
+    }
+
+    document.getElementById("form-fonte").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const nome = document.getElementById("fonte-nome").value.trim();
+      const tipo = document.getElementById("fonte-tipo").value;
+      if (!nome) return;
+      dados.fontes.push({ id: Date.now(), nome, tipo, ativa: true });
+      document.getElementById("fonte-nome").value = "";
+      salvar("Fonte salva");
+      renderFontes();
+    });
+
+    // Prévia e registro de entrada direta
+    const entValEl = document.getElementById("entrada-valor");
+    const entContasEl = document.getElementById("entrada-contas");
+    const entEmergEl = document.getElementById("entrada-emerg");
+
+    function atualizarPreviaEntrada() {
+      const entrou = Math.max(0, parseFloat(entValEl.value || "0"));
+      const contas = Math.min(entrou, Math.max(0, parseFloat(entContasEl.value || "0")));
+      const sobra = Math.max(0, entrou - contas);
+      const rawEm = entEmergEl.value.trim();
+      const numEm = rawEm === "" ? null : Math.max(0, parseFloat(rawEm));
+      const espaco = Math.max(0, META_EMERG - Number(dados.emergencia || 0));
+      const desejado = (numEm === null) ? espaco : numEm;
+      const emerg = Math.min(espaco, desejado, sobra);
+      const gastar = Math.max(0, sobra - emerg);
+
+      document.getElementById("previa-entrada").textContent =
+        `Entrou ${brl(entrou)} • Contas: ${brl(contas)} • Emergência: ${brl(emerg)} • Pra gastar: ${brl(gastar)}`;
+    }
+
+    entValEl.addEventListener("input", atualizarPreviaEntrada);
+    entContasEl.addEventListener("input", atualizarPreviaEntrada);
+    entEmergEl.addEventListener("input", atualizarPreviaEntrada);
+
+    document.getElementById("form-entrada").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const fonte = dados.fontes.find((f) => String(f.id) === String(document.getElementById("entrada-fonte").value));
+      const entrou = parseFloat(entValEl.value);
+      if (!fonte || isNaN(entrou) || entrou <= 0) return;
+
+      const contasDesejado = Math.min(entrou, Math.max(0, parseFloat(entContasEl.value || "0")));
+      const contasReal = abaterContas(contasDesejado);
+      const sobra = Math.max(0, entrou - contasReal);
+
+      const rawEm = entEmergEl.value.trim();
+      const numEm = rawEm === "" ? null : Math.max(0, parseFloat(rawEm));
+      const { reservado, gastar } = aplicarEmergencia(sobra, numEm);
+
+      dados.entradas.push({
+        id: Date.now(),
+        fonte: fonte.nome,
+        item: null,
+        qtd: 1,
+        entrou,
+        custo: 0,
+        contas: contasReal,
+        emerg: reservado,
+        gastar,
+        data: new Date().toLocaleDateString("pt-BR")
+      });
+
+      entValEl.value = "";
+      entContasEl.value = "";
+      entEmergEl.value = "";
+      atualizarPreviaEntrada();
+      salvar("Entrada lançada");
+      renderContas();
+      renderEmergencia();
+      renderEntradas();
+    });
+
+    // Registro de venda
+    const vQtdEl = document.getElementById("venda-qtd");
+    const vContasEl = document.getElementById("venda-contas");
+    const vEmergEl = document.getElementById("venda-emerg");
+
+    function atualizarPreviaVenda() {
+      const it = dados.itens.find((x) => String(x.id) === String(document.getElementById("venda-item").value));
+      const qtd = Math.max(1, parseInt(vQtdEl.value || "1", 10));
+      const contasInf = Math.max(0, parseFloat(vContasEl.value || "0"));
+      if (!it) {
+        document.getElementById("previa-venda").textContent = "Cadastre um item para calcular a venda.";
+        return;
+      }
+      const bruto = Number(it.venda || 0) * qtd;
+      const custo = Number(it.custo || 0) * qtd;
+      const disp = Math.max(0, bruto - custo);
+      const contas = Math.min(contasInf, disp);
+      const sobra = Math.max(0, disp - contas);
+      const rawEm = vEmergEl.value.trim();
+      const numEm = rawEm === "" ? null : Math.max(0, parseFloat(rawEm));
+      const espaco = Math.max(0, META_EMERG - Number(dados.emergencia || 0));
+      const emerg = Math.min(espaco, numEm === null ? espaco : numEm, sobra);
+      const gastar = Math.max(0, sobra - emerg);
+
+      document.getElementById("previa-venda").textContent =
+        `Venda: ${brl(bruto)} • Custo: ${brl(custo)} • Contas: ${brl(contas)} • Emergência: ${brl(emerg)} • Pra gastar: ${brl(gastar)}`;
+    }
+
+    document.getElementById("venda-item").addEventListener("change", atualizarPreviaVenda);
+    vQtdEl.addEventListener("input", atualizarPreviaVenda);
+    vContasEl.addEventListener("input", atualizarPreviaVenda);
+    vEmergEl.addEventListener("input", atualizarPreviaVenda);
+
+    document.getElementById("form-venda").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const fonte = dados.fontes.find((f) => String(f.id) === String(document.getElementById("venda-fonte").value));
+      const it = dados.itens.find((x) => String(x.id) === String(document.getElementById("venda-item").value));
+      const qtd = Math.max(1, parseInt(vQtdEl.value || "1", 10));
+      if (!fonte || !it) return;
+
+      const bruto = Number(it.venda || 0) * qtd;
+      const custo = Number(it.custo || 0) * qtd;
+      const disp = Math.max(0, bruto - custo);
+      const contasReal = abaterContas(Math.min(disp, Math.max(0, parseFloat(vContasEl.value || "0"))));
+      const sobra = Math.max(0, disp - contasReal);
+      const rawEm = vEmergEl.value.trim();
+      const numEm = rawEm === "" ? null : Math.max(0, parseFloat(rawEm));
+      const { reservado, gastar } = aplicarEmergencia(sobra, numEm);
+      const rem = remessaAtiva();
+
+      dados.entradas.push({
+        id: Date.now(),
+        fonte: fonte.nome,
+        item: it.nome,
+        qtd,
+        remessa: rem ? `${rem.nome} (${rem.dias}d)` : null,
+        entrou: bruto,
+        custo,
+        contas: contasReal,
+        emerg: reservado,
+        gastar,
+        data: new Date().toLocaleDateString("pt-BR")
+      });
+
+      vQtdEl.value = "1";
+      vContasEl.value = "";
+      vEmergEl.value = "";
+      atualizarPreviaVenda();
+      salvar("Venda lançada");
+      renderContas();
+      renderEmergencia();
+      renderEntradas();
+    });
+
+    function renderEntradas() {
+      const totContas = dados.entradas.reduce((a, x) => a + Number(x.contas || 0), 0);
+      const totEmerg = dados.entradas.reduce((a, x) => a + Number(x.emerg || 0), 0);
+      const totGastar = dados.entradas.reduce((a, x) => a + Number(x.gastar || 0), 0);
+
+      document.getElementById("r-contas").textContent = brl(totContas);
+      document.getElementById("r-emerg").textContent = brl(totEmerg);
+      document.getElementById("r-gastar").textContent = brl(totGastar);
+      atualizarTopoEGastos();
+
+      const el = document.getElementById("lista-entradas");
+      el.innerHTML = "";
+      if (dados.entradas.length === 0) {
+        el.innerHTML = `<div class="sub">Nenhuma entrada lançada ainda.</div>`;
+        return;
+      }
+
+      dados.entradas.slice().reverse().forEach((x) => {
+        const card = document.createElement("div");
+        card.className = "linha-card";
+        card.innerHTML = `
+          <div class="linha-topo">
+            <div>
+              <strong>${x.fonte}${x.item ? ` • ${x.item} (x${x.qtd})` : ""}</strong>
+              <div class="detalhes">
+                ${x.remessa ? `<span class="selo">${x.remessa}</span>` : ""}
+                <span>${x.data}</span>
+                <span>Entrou: ${brl(x.entrou)}</span>
+                <span class="selo selo-warn">Contas: ${brl(x.contas)}</span>
+                ${x.emerg > 0 ? `<span class="selo">Emergência: ${brl(x.emerg)}</span>` : ""}
+                <span class="selo selo-ok">Pra gastar: ${brl(x.gastar)}</span>
+              </div>
+            </div>
+            <button type="button" class="btn btn-sm btn-danger" data-del="${x.id}">Excluir</button>
+          </div>
+        `;
+        card.querySelector("[data-del]").addEventListener("click", () => {
+          dados.entradas = dados.entradas.filter((item) => item.id !== x.id);
+          salvar("Lançamento removido");
+          renderEntradas();
+        });
+        el.appendChild(card);
+      });
+    }
+
+    // Gastos (Fase 7: Resumo por Categoria + Filtro + Abatimento Real)
+    function renderCategoriasGastos() {
+      const box = document.getElementById("resumo-categorias");
+      box.innerHTML = "";
+      if (dados.gastos.length === 0) return;
+
+      const totais = {};
+      dados.gastos.forEach((g) => {
+        totais[g.cat] = (totais[g.cat] || 0) + Number(g.valor || 0);
+      });
+
+      Object.entries(totais).forEach(([cat, soma]) => {
+        const pill = document.createElement("div");
+        pill.className = "cat-pill";
+        pill.innerHTML = `${cat}: <strong>${brl(soma)}</strong>`;
+        box.appendChild(pill);
+      });
+    }
+
+    function renderGastos() {
+      const el = document.getElementById("lista-gastos");
+      el.innerHTML = "";
+      atualizarTopoEGastos();
+      renderCategoriasGastos();
+
+      const filtro = document.getElementById("filtro-gasto-cat").value;
+      const lista = filtro === "todas" ? dados.gastos : dados.gastos.filter((g) => g.cat === filtro);
+
+      if (lista.length === 0) {
+        el.innerHTML = `<div class="sub">Nenhum gasto registrado para este filtro.</div>`;
+        return;
+      }
+
+      lista.slice().reverse().forEach((g) => {
+        const card = document.createElement("div");
+        card.className = "linha-card";
+        card.innerHTML = `
+          <div class="linha-topo">
+            <div>
+              <strong>${g.desc}</strong>
+              <div class="detalhes">
+                <span class="selo">${g.cat}</span>
+                <span>Dia ${String(g.dia).padStart(2, "0")}</span>
+                <span>Valor: <strong>${brl(g.valor)}</strong></span>
+              </div>
+            </div>
+            <button type="button" class="btn btn-sm btn-danger" data-del="${g.id}">Excluir</button>
+          </div>
+        `;
+        card.querySelector("[data-del]").addEventListener("click", () => {
+          dados.gastos = dados.gastos.filter((item) => item.id !== g.id);
+          salvar("Gasto removido");
+          renderGastos();
+        });
+        el.appendChild(card);
+      });
+    }
+
+    document.getElementById("filtro-gasto-cat").addEventListener("change", renderGastos);
+
+    document.getElementById("form-gasto").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const dia = document.getElementById("gasto-dia").value;
+      const desc = document.getElementById("gasto-desc").value.trim();
+      const cat = document.getElementById("gasto-cat").value;
+      const valor = parseFloat(document.getElementById("gasto-valor").value);
+      if (!dia || !desc || isNaN(valor) || valor <= 0) return;
+
+      dados.gastos.push({ id: Date.now(), dia, desc, cat, valor });
+      document.getElementById("gasto-desc").value = "";
+      document.getElementById("gasto-valor").value = "";
+      salvar("Gasto registrado");
+      renderGastos();
+    });
+
+    function renderEmergencia() {
+      const saldo = Math.max(0, Number(dados.emergencia || 0));
+      const falta = Math.max(0, META_EMERG - saldo);
+      const pct = Math.min(100, (saldo / META_EMERG) * 100);
+      const completa = saldo >= META_EMERG;
+
+      document.getElementById("r-emerg").textContent = brl(saldo);
+      document.getElementById("em-saldo").textContent = brl(saldo);
+      document.getElementById("em-falta").textContent = completa ? "Meta de R$ 350,00 completa!" : `Falta: ${brl(falta)}`;
+      document.getElementById("em-barra").style.width = `${pct}%`;
+      const selo = document.getElementById("em-selo");
+      selo.textContent = completa ? "Protegida" : `${pct.toFixed(0)}%`;
+      selo.className = completa ? "selo selo-ok" : "selo selo-warn";
+    }
+
+    document.getElementById("form-em-uso").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const retirar = parseFloat(document.getElementById("em-retirar").value);
+      if (isNaN(retirar) || retirar <= 0) return;
+      if (retirar > dados.emergencia) {
+        alert("Valor maior que o saldo da emergência.");
+        return;
+      }
+      dados.emergencia = Number(dados.emergencia || 0) - retirar;
+      document.getElementById("em-retirar").value = "";
+      document.getElementById("em-motivo").value = "";
+      salvar("Reserva atualizada");
+      renderEmergencia();
+    });
+
+    // Configuração e Backup
+    function renderPerfil() {
+      const el = document.getElementById("perfil-status");
+      if (dados.perfil && dados.perfil.email) {
+        document.getElementById("perfil-email").value = dados.perfil.email;
+        el.textContent = `Perfil salvo: ${dados.perfil.email} (pronto para conectar ao backend).`;
+      } else {
+        el.textContent = "Nenhum perfil vinculado ainda.";
+      }
+    }
+
+    document.getElementById("form-conta-perfil").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const email = document.getElementById("perfil-email").value.trim();
+      const senha = document.getElementById("perfil-senha").value;
+      if (!email || !senha) return;
+      dados.perfil = { email };
+      document.getElementById("perfil-senha").value = "";
+      salvar("Perfil salvo");
+      renderPerfil();
+    });
+
+    document.getElementById("btn-exportar").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(dados, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `meu-dinheiro-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("input-importar").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          dados = { ...clonarPadrao(), ...JSON.parse(reader.result) };
+          salvar("Backup restaurado");
+          renderTudo();
+        } catch (err) {
+          alert("Arquivo inválido.");
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    });
+
+    document.getElementById("btn-zerar").addEventListener("click", () => {
+      if (!confirm("Apagar todos os dados deste aparelho?")) return;
+      dados = clonarPadrao();
+      salvar("Dados apagados");
+      renderTudo();
+    });
+
+    function renderTudo() {
+      abrirAba(dados.aba || "contas", false);
+      renderContas();
+      renderRemessas();
+      renderFontes();
+      renderItens();
+      renderEntradas();
+      renderGastos();
+      renderEmergencia();
+      renderPerfil();
+      atualizarPreviaItem();
+      atualizarPreviaEntrada();
+      atualizarPreviaVenda();
+    }
+
+    renderTudo();
+    salvar("Pronto");
+  </script>
+</body>
+</html>
